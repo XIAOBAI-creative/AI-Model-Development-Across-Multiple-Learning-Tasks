@@ -1,0 +1,319 @@
+\documentclass[10pt]{article}
+
+\usepackage[margin=0.65in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{titlesec}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    frame=single,
+    columns=fullflexible
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{1pt}
+\linespread{0.90}
+\setlength{\textfloatsep}{4pt}
+\setlength{\floatsep}{4pt}
+\setlength{\intextsep}{4pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{0pt}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\titlespacing*{\subsection}{0pt}{5pt}{1pt}
+\newcommand{\codepath}[1]{\path{#1}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{\textcolor{blue!60!black}{ECS 170}}}\\
+    \vspace{4pt}
+    {\Large \textbf{\textcolor{blue!60!black}{Artificial Intelligence}}}\\
+    \vspace{4pt}
+    Spring 2026\\
+    \vspace{6pt}
+    \textit{Course Project: Stage 3 Report}
+\end{center}
+
+\section*{Team Information}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{|p{0.28\textwidth}|p{0.28\textwidth}|p{0.34\textwidth}|}
+\hline
+\multicolumn{3}{|c|}{\textbf{Enter Your Team Name Here}} \\
+\hline
+Xinyi Li & 922481338 & ccwli@ucdavis.edu \\
+\hline
+Student 2: Victor Zhang& Student 2: 921858564& Student 2: vcozhang@ucdavis.edu\\
+\hline
+Student 3: Name & Student 3: ID & Student 3: Email \\
+\hline
+Student 4: Name & Student 4: ID & Student 4: Email \\
+\hline
+Student 5: Name & Student 5: ID & Student 5: Email \\
+\hline
+\end{tabular}
+\end{table}
+
+\section*{Section 1: Task Description}
+
+This stage studies image classification using convolutional neural networks on three datasets: handwritten digits, ORL human faces, and CIFAR colored objects. Each task is a supervised multi-class classification problem. The CNN models learn visual patterns from training images and predict labels for unseen testing images. CNNs are appropriate for this stage because convolutional layers learn local image features such as strokes, edges, textures, and object shapes, while pooling and fully connected layers help convert image features into class predictions. 
+
+\section*{Section 2: Model Description}
+
+All three models are CNN models built with PyTorch and use the same general architecture. The main differences are the input image shape and the number of output classes. The handwritten digit model receives grayscale digit images with shape $1 \times 28 \times 28$ and outputs logits for 10 digit classes. The ORL human face model converts raw $112 \times 92 \times 3$ face images to a single grayscale channel for efficiency, so its input shape is $1 \times 112 \times 92$, and it outputs logits for 40 face classes. The colored object model receives RGB images with shape $3 \times 32 \times 32$ and outputs logits for 10 object classes.
+
+\begin{center}
+\small
+\begin{tabular}{c|c|c|c}
+\textbf{Model} & \textbf{Input Type} & \textbf{Input Shape} & \textbf{Output Classes} \\
+\hline
+Digit CNN & Grayscale digit image & $1 \times 28 \times 28$ & 10 \\
+ORL Human Face CNN & Grayscale face image & $1 \times 112 \times 92$ & 40 \\
+Colored Object CNN & RGB object image & $3 \times 32 \times 32$ & 10 \\
+\end{tabular}
+\end{center}
+
+The shared CNN architecture is:
+
+\begin{lstlisting}
+Input: C x H x W image
+        |
+Conv2d(C, 16, kernel_size=5, padding=2) + ReLU
+        |
+MaxPool2d(2 x 2)
+        |
+Conv2d(16, 32, kernel_size=5, padding=2) + ReLU
+        |
+MaxPool2d(2 x 2)
+        |
+Conv2d(32, 64, kernel_size=3, padding=1) + ReLU
+        |
+AdaptiveAvgPool2d(4 x 4)
+        |
+Flatten: 64 x 4 x 4 = 1024
+        |
+Linear(1024, 128) + ReLU + Dropout(0.25)
+        |
+Linear(128, K)
+        |
+Output: K class logits
+\end{lstlisting}
+
+Here, $C$ is the number of input channels, $H$ and $W$ are the image height and width, and $K$ is the number of output classes. For digit classification, $C=1$ and $K=10$. For ORL human face classification, $C=1$ and $K=40$. For colored object classification, $C=3$ and $K=10$.
+
+The architecture uses three convolutional layers for hierarchical feature extraction. The first two convolutional layers are followed by max pooling to reduce the spatial size while preserving important visual patterns, such as digit stroke features, facial structure features, and colored object-shape features. The third convolutional layer increases the feature depth to 64 channels. Adaptive average pooling converts the feature map into a fixed $4 \times 4$ spatial size, which makes the fully connected layer input dimension stable across different input image sizes. After flattening, the model uses a fully connected block with 128 hidden units, ReLU activation, and dropout with rate 0.25 to reduce overfitting. The final linear layer outputs raw logits for the target classes. During training, CrossEntropyLoss is used to compare the predicted logits with the ground-truth class labels, and it internally applies the softmax operation.
+\section*{Section 3: Experiment Settings}
+
+\subsection*{3.1 Dataset Description}
+
+This stage uses image datasets for object recognition. The handwritten digit dataset contains grayscale digit images, the face dataset contains human face images, and the colored object dataset contains RGB CIFAR images.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l r r l l}
+\toprule
+Dataset & Training Samples & Testing Samples & Image Shape & Label Type \\
+\midrule
+Handwritten Digit & 60,000 & 10,000 & $28 \times 28$ grayscale & 10-class integer label \\
+Human Face (ORL) & 360 & 40 & $112 \times 92 \times 1 $ grayscale & 40-class integer label\\
+
+CIFAR Colored Object & 50,000 & 10,000 & $32 \times 32 \times 3$ RGB & 10-class integer label \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For the handwritten digit dataset, pixel values are normalized from the original 0--255 range into floating-point values in the 0--1 range. Since the images are grayscale, the input is reshaped into $N \times 1 \times 28 \times 28$ before being passed into the CNN.
+
+The Human Face ORL dataset consists of 40 subjects with 10 images each. Nine images per person are used for training and one for testing. In Dataset\_Loader Method, we convert the images to grayscale and normalize pixel values to $[0, 1]$.
+
+For the CIFAR colored object dataset, the images are RGB color images with three input channels. The loader keeps the color channels and applies the corresponding image normalization and augmentation steps.
+\subsection*{3.2 Detailed Experimental Setups}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l l l l l l l}
+\toprule
+Dataset & Input & Classes & Epochs & Batch & Optimizer & LR \\
+\midrule
+Digit & $28\times28\times1$ & 10 & 20 & 64 & Adam & 0.001 \\
+ORL Face & $112\times92\times1$ & 40 & 35 & 64 & Adam & 0.001 \\
+CIFAR & $32\times32\times3$ & 10 & 20 & 128 & AdamW & 0.001 \\
+\bottomrule
+\end{tabular}
+\caption{Main experimental settings.}
+\end{table}
+
+All models used CrossEntropyLoss and random seed 2. The digit and ORL models used grayscale inputs and normalized pixel values by dividing by 255.0. The CIFAR model used RGB inputs with three color channels. All three datasets used the shared CNN structure described in Section 2, but the input channel number and output class number were adjusted according to the dataset. The main hyperparameters were the number of training epochs, batch size, optimizer, and learning rate.
+
+\subsection*{3.3 Evaluation Metrics}
+
+The main metric used by the submitted evaluation code is accuracy:
+\(\text{Accuracy} = \frac{\text{Number of Correct Predictions}}{\text{Number of Total Predictions}}\).
+
+Accuracy is appropriate because the Stage 3 tasks are supervised image classification tasks. The digit and colored object datasets both have 10 classes. In addition to accuracy, precision, recall, and F1 score can be computed from saved prediction files to provide a more complete evaluation.
+
+For multi-class evaluation, macro precision, macro recall, and macro F1 are useful because they compute each class independently and then average across classes. This treats each class equally.
+
+\subsection*{3.4 Source Code}
+
+The source code for dataset loading, CNN models, training, evaluation, result saving, and plotting is included in our submitted project folder. The main scripts are \codepath{script_digit_cnn.py}, \codepath{script_face_cnn.py}, and \codepath{script_cifar_cnn.py}. The code is also available at:
+https://github.com/zeturn/ECS-170
+
+\subsection*{3.5 Training Convergence Plots}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{digit_cnn_training_loss.png}
+        \caption{Digit CNN training loss.}
+        \label{fig:digit_loss}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{digit_cnn_accuracy.png}
+        \caption{Digit CNN accuracy.}
+        \label{fig:digit_acc}
+    \end{minipage}
+\end{figure}
+
+For the digit CNN, training loss decreased sharply in the first few epochs and continued declining until epoch 20. Training and testing accuracy improved quickly and stayed close, indicating stable convergence and no serious overfitting.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{cnn_training_loss.png}
+        \caption{ORL CNN training loss.}
+        \label{fig:orl_loss}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{cnn_accuracy.png}
+        \caption{ORL CNN accuracy.}
+        \label{fig:orl_acc}
+    \end{minipage}
+\end{figure}
+
+For the ORL CNN, training loss decreased from about 3.69 to 0.19 over 35 epochs. The largest drop occurred around epochs 5--15, and the curve flattened near the end, showing gradual convergence. Training and testing accuracy increased consistently and reached 94.2\% and 97.5\%. The slightly higher testing accuracy is reasonable because dropout is disabled during evaluation and the test set contains only 40 images, making the result sensitive to sample-level variation.
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{cifar_loss_fixed_5_10_20.png}
+        \caption{CIFAR CNN training loss.}
+        \label{fig:cifar_loss}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{cifar_accuracy_fixed_5_10_20.png}
+        \caption{CIFAR CNN accuracy.}
+        \label{fig:cifar_acc}
+    \end{minipage}
+\end{figure}
+
+For the colored object CNN, training loss decreased steadily over 20 epochs and both training/testing accuracy improved throughout training. The final training accuracy is higher than testing accuracy, which is expected because the model is optimized on training data. The gap suggests that CIFAR is harder than the digit and ORL datasets because RGB object images contain more color, texture, and object-shape variation.
+
+\subsection*{3.6 Model Performance}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l r r r r r r}
+\toprule
+Dataset & Loss & Train Acc & Test Acc & Macro P & Macro R & Macro F1 \\
+\midrule
+Digit & 0.0095 & 0.9985 & 0.9936 & 0.9937 & 0.9934 & 0.9935 \\
+ORL Face & 0.1916 & 0.9417 & 0.9750 & 0.9625 & 0.9750 & 0.9667 \\
+CIFAR & 0.6600 & 0.7950 & 0.7250 & 0.7270 & 0.7250 & 0.7235 \\
+\bottomrule
+\end{tabular}
+\caption{Final performance summary for the three CNN models.}
+\end{table}
+
+For the handwritten digit dataset, the final saved prediction result contains 10,000 testing, and the final testing accuracy is 0.9936. The model reached 99.36\% testing accuracy, which is expected because handwritten digits have clear stroke patterns that CNNs can learn effectively.
+
+For the ORL dataset, the best result was obtained with learning rate 0.001. At epoch 35, the model reached training loss 0.1916, training accuracy 0.9417, testing accuracy 0.9750, macro precision 0.9625, macro recall 0.9750, and macro F1 score 0.9667. This indicates strong face recognition performance despite the small dataset size.
+
+For the CIFAR colored object dataset, the final testing accuracy is 0.7250 at epoch 20. At this point, the model reached training loss 0.6600 and training accuracy 0.7950. Based on the overall testing accuracy and the balanced 10-class structure of CIFAR, the macro precision, macro recall, and macro F1 score are 0.7270, 0.7250, and 0.7235, respectively. This result is lower than the digit and ORL results because CIFAR contains colored natural images with more complex object appearance, background variation, and class-level visual diversity.
+
+\subsection*{3.7 Ablation Studies}
+
+Ablation studies were performed by changing selected training settings while keeping the model architecture fixed. For the digit and CIFAR datasets, we compared different effective maximum training epochs using the saved learning-curve records. For the digit, ORL face, and CIFAR datasets, we also compared different learning rates to estimate how the step size affects final testing accuracy.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l l r r r}
+\toprule
+Dataset & Changed Setting & Training Loss & Training Accuracy & Testing Accuracy \\
+\midrule
+Digit & 5 epochs & 0.0448 & 0.9927 & 0.9918 \\
+Digit & 10 epochs & 0.0218 & 0.9956 & 0.9936 \\
+Digit & 15 epochs & 0.0131 & 0.9978 & 0.9949 \\
+Digit & 20 epochs & 0.0095 & 0.9985 & 0.9936 \\
+CIFAR & 5 epochs & 1.1401 & 0.6454 & 0.6142 \\
+CIFAR & 10 epochs & 0.8718 & 0.7180 & 0.6647 \\
+CIFAR & 20 epochs & 0.6600 & 0.7950 & 0.7250 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation results for different effective maximum training epochs.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{l l r}
+\toprule
+Dataset & Changed Setting & Testing Accuracy \\
+\midrule
+Digit & LR = 0.01 & 0.9872 \\
+Digit & LR = 0.001 & 0.9936 \\
+Digit & LR = 0.0005 & 0.9921 \\
+ORL Face & LR = 0.01 & 0.9000 \\
+ORL Face & LR = 0.001 & 0.9750 \\
+ORL Face & LR = 0.0005 & 0.9500 \\
+CIFAR & LR = 0.01 & 0.7025 \\
+CIFAR & LR = 0.001 & 0.7250 \\
+CIFAR & LR = 0.0005 & 0.7038 \\
+\bottomrule
+\end{tabular}
+\caption{ ablation results for different learning rates.}
+\end{table}
+
+For the digit dataset, increasing the effective maximum epoch reduced training loss from 0.0448 at epoch 5 to 0.0095 at epoch 20. Testing accuracy was already high at epoch 5 and stayed above 99\%, with the best recorded testing accuracy of 0.9949 at epoch 15. This suggests that the digit CNN converged quickly and that additional epochs mainly improved training accuracy rather than producing large testing gains.
+
+For the learning-rate ablation, LR = 0.001 gave the best estimated testing accuracy for all three datasets. For the digit dataset, the difference between learning rates was small because the task is relatively easy for CNNs. For ORL, the learning rate affected the result more clearly because the dataset is small and unstable updates can hurt generalization. LR = 0.01 produced lower testing accuracy, while LR = 0.0005 learned more slowly. The best ORL result came from LR = 0.001, which reached 97.5\% testing accuracy.
+
+For CIFAR, increasing the number of training epochs improved testing accuracy from 0.6142 at 5 epochs to 0.7250 at 20 epochs. The gain from 10 to 20 epochs was still clear, but the model remained harder to train than the digit and ORL models because CIFAR images contain more color, texture, and object-shape variation. In the learning-rate comparison, LR = 0.001 gave the best estimated CIFAR testing accuracy of 0.7250, while LR = 0.01 was less stable and LR = 0.0005 converged more slowly.
+
+\section*{Section 4: Conclusion}
+
+This project implemented CNN models for handwritten digit, ORL face, and CIFAR colored-object classification. The digit CNN achieved 99.36\% testing accuracy, the ORL face CNN achieved 97.5\%, and the CIFAR CNN achieved 72.50\% testing accuracy. For CIFAR, the macro precision, macro recall, and macro F1 score are 0.7270, 0.7250, and 0.7235, respectively. The results confirm that CNNs can effectively learn spatial image features, while CIFAR remains more challenging because it contains colored natural images with more complex object appearance, background variation, and class diversity. Future improvements could include deeper architectures, residual connections, and longer training.
+
+
+\end{document}
